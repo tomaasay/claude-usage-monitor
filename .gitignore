@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# Python tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+coverage.xml
+htmlcov/
+
+# Build outputs
+build/
+dist/
+installer_output/
+*.spec.backup
+
+# Runtime, generated, and local artifacts
+*.log
+*.tmp
+*.bak
+*.old
+app.ico
+*.lnk
+test_icon*.png
+widget_pos.json
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Local editor/assistant state
+.claude/
+.codex/
+.agents/
+.vscode/
+.idea/
+PENDIENTES_LOCAL.md
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
