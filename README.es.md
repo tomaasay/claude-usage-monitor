@@ -1,70 +1,118 @@
 # Claude Usage Monitor
 
-Aplicación de bandeja del sistema para Windows que muestra el estado en tiempo real de Claude Code y registra el consumo de tokens de Claude.
+![Plataforma](https://img.shields.io/badge/plataforma-Windows-0078D4)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
+
+Aplicación de bandeja para Windows que monitorea el estado y el consumo de tokens de **Claude Code** en tiempo real.
+
+Muestra si Claude Code está inactivo, conectado o generando, y combina datos de logs locales con el endpoint oficial de uso OAuth de Claude.
+
+## Tabla de contenidos
+
+- [Funciones](#funciones)
+- [Indicadores de estado](#indicadores-de-estado)
+- [Requisitos](#requisitos)
+- [Inicio Rápido](#inicio-rápido)
+- [Hooks de Claude Code](#hooks-de-claude-code)
+- [Uso Oficial](#uso-oficial)
+- [Configuración](#configuración)
+- [Artefactos de build](#artefactos-de-build)
+- [Privacidad](#privacidad)
+- [Arquitectura](#arquitectura)
+- [Fuentes de datos](#fuentes-de-datos)
 
 ## Funciones
 
-- Icono en la bandeja del sistema con estado en vivo de Claude
-- Detección en tiempo real de la actividad de Claude Code mediante monitoreo de CPU y hooks
-- Seguimiento del consumo de tokens (chat actual / hoy / semana) desde logs JSONL de Claude Code
-- Porcentajes oficiales de sesión y semana desde la API OAuth de Claude Code
-- Widget flotante arrastrable opcional (flag `--widget`)
-- Instalación automática de dependencias en el primer inicio
+- Icono de bandeja con estado en vivo de Claude Code.
+- Detección en tiempo real mediante hooks de Claude y respaldo conservador por CPU/logs.
+- Seguimiento de tokens para sesión actual, día y semana.
+- Porcentajes oficiales de sesión y semana desde Claude Code OAuth.
+- Widget flotante arrastrable con `--widget`.
+- Instalación automática de dependencias desde `requirements.txt`.
+- Flujo de instalación sin permisos de administrador.
 
 ## Indicadores de estado
 
-Claude tiene un indicador de color en el icono de la bandeja:
+### Punto del icono
 
 | Color | Significado |
-|-------|-------------|
-| Amarillo | Generando respuesta o usando herramientas |
-| Verde | Proceso en ejecución, inactivo |
-| Gris | No está en ejecución |
+| --- | --- |
+| Amarillo | Claude está generando o usando herramientas |
+| Verde | El proceso de Claude está abierto pero inactivo |
+| Gris | Claude no está ejecutándose |
 
-Formato del tooltip: `Claude:RUN | S:42% W:27% out:42K wk:189K`
+### Tooltip
 
-Nota: `S` y `W` usan el endpoint oficial `api/oauth/usage` con las credenciales OAuth locales de Claude Code. Si la API no responde, el monitor cae temporalmente al cálculo local basado en `SESSION_OUTPUT_LIMIT`, `WEEKLY_OUTPUT_LIMIT` y los tokens de salida guardados en JSONL; en ese caso el tooltip marca el valor como `L`.
+```text
+Claude:RUN | S:42% W:27% out:42K wk:189K
+```
 
-| Código | Estado |
-|--------|--------|
-| `RUN` | En ejecución y generando activamente |
-| `ON` | En ejecución, inactivo |
-| `WRK` | Generando (proceso no detectado) |
-| `--` | No está en ejecución |
+| Código | Significado |
+| --- | --- |
+| `RUN` | Claude está ejecutándose y generando activamente |
+| `ON` | Claude está ejecutándose pero inactivo |
+| `WRK` | Se detectó generación, pero no el proceso |
+| `--` | Claude no está ejecutándose |
+
+> `S` y `W` usan el endpoint oficial OAuth de Claude Code cuando está disponible. Si el endpoint no responde, los valores usan una estimación local basada en JSONL y se marcan con `L`.
 
 ## Requisitos
 
-- Python 3.10+
-- Claude Code CLI (`claude` / extensión de VS Code `anthropic.claude-code`)
-- Las dependencias se instalan automáticamente en el primer inicio: `pystray`, `Pillow`, `psutil`
+| Requisito | Notas |
+| --- | --- |
+| Windows | La bandeja, el widget y los scripts de instalación apuntan a Windows. |
+| Python 3.10+ | Se prefiere `pythonw.exe` para ejecución silenciosa en segundo plano. |
+| Claude Code | CLI o extensión de VS Code usando `claude` / `claude.exe`. |
+| Paquetes Python | `pystray`, `Pillow` y `psutil`; se instalan automáticamente al iniciar. |
+| Inno Setup | Opcional; solo requerido para construir el instalador `.exe`. |
 
-## Instalación
+## Inicio Rápido
 
 ```bash
 git clone https://github.com/<owner>/claude-usage-monitor.git
 cd claude-usage-monitor
 ```
 
-No hace falta ejecutar `pip install` manualmente: las dependencias se instalan automáticamente en el primer inicio.
-
-## Ejecución
+Ejecutar en segundo plano:
 
 ```bat
-run.bat           # en segundo plano silencioso (pythonw, sin consola)
-run_debug.bat     # con ventana de consola (muestra errores)
-run.bat --widget  # con widget flotante arrastrable
+run.bat
 ```
 
-O directamente:
+Ejecutar con widget flotante:
+
+```bat
+run.bat --widget
+```
+
+Ejecutar con consola de depuración:
+
+```bat
+run_debug.bat
+```
+
+Ejecutar directamente con Python:
 
 ```bash
 python main.py
 python main.py --widget
 ```
 
-## Integración con hooks de Claude Code
+Instalación opcional con PowerShell:
 
-Para obtener el estado de trabajo en tiempo real (punto amarillo durante la generación), registra hooks en `~/.claude/settings.json`:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Install.ps1 -Startup -Desktop
+```
+
+Construcción opcional del instalador, requiere Inno Setup 5 o 6:
+
+```bat
+build_installer.bat
+```
+
+## Hooks de Claude Code
+
+Los hooks son la señal más confiable para detectar envío de prompts, uso de herramientas y eventos de cierre en tiempo real. Agrega esto a `~/.claude/settings.json`, reemplazando la ruta por la ubicación local del proyecto:
 
 ```json
 {
@@ -72,89 +120,155 @@ Para obtener el estado de trabajo en tiempo real (punto amarillo durante la gene
     "UserPromptSubmit": [
       {
         "matcher": "",
-        "hooks": [{ "type": "command", "command": "python \"/path/to/hooks/claude_hook.py\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/path/to/hooks/claude_hook.py\""
+          }
+        ]
       }
     ],
     "PreToolUse": [
       {
         "matcher": "",
-        "hooks": [{ "type": "command", "command": "python \"/path/to/hooks/claude_hook.py\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/path/to/hooks/claude_hook.py\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "",
-        "hooks": [{ "type": "command", "command": "python \"/path/to/hooks/claude_hook.py\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/path/to/hooks/claude_hook.py\""
+          }
+        ]
       }
     ],
     "Stop": [
       {
         "matcher": "",
-        "hooks": [{ "type": "command", "command": "python \"/path/to/hooks/claude_hook.py\"" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/path/to/hooks/claude_hook.py\""
+          }
+        ]
       }
     ]
   }
 }
 ```
 
-El hook escribe en `~/.claude/monitor_state.json`. Sin hooks, la generación activa se detecta con un respaldo conservador de CPU + actividad JSONL reciente. Las marcas de tiempo de archivos JSONL tambien se usan para historial de tokens/actividad.
+El hook escribe el estado en:
 
-## Uso oficial de Claude
+```text
+~/.claude/monitor_state.json
+```
 
-Para que `S` y `W` coincidan con **Account & Usage**, el monitor lee `~/.claude/.credentials.json` y consulta `https://api.anthropic.com/api/oauth/usage`. El resultado se cachea en `~/.claude/claude_usage_monitor_rate_limits.json`.
+Sin hooks, Claude Usage Monitor usa un respaldo conservador basado en CPU y actividad JSONL reciente.
 
-## Privacidad
+## Uso Oficial
 
-Claude Usage Monitor no incluye credenciales, tokens, logs, accesos directos, entornos virtuales, instaladores generados ni estado local de editores/asistentes en el repositorio. Los datos de ejecucion quedan en la carpeta de usuario, principalmente `~/.claude/`, y los artefactos generados del proyecto estan cubiertos por `.gitignore`.
+Para coincidir con los valores de **Account & Usage**, la app lee las credenciales OAuth locales de Claude desde:
+
+```text
+~/.claude/.credentials.json
+```
+
+Si las credenciales locales de Claude están cerca de expirar, la app puede refrescar el token OAuth antes de consultar:
+
+```text
+https://api.anthropic.com/api/oauth/usage
+```
+
+El uso oficial cacheado se guarda localmente en:
+
+```text
+~/.claude/claude_usage_monitor_rate_limits.json
+```
 
 ## Configuración
 
-Edita las constantes al inicio de `collectors/claude_code.py`:
+Edita las constantes en [`collectors/claude_code.py`](collectors/claude_code.py):
 
-| Constante | Valor predeterminado | Descripción |
-|-----------|----------------------|-------------|
-| `SESSION_OUTPUT_LIMIT` | `100_000` | Tokens de salida para el cálculo local de uso de sesión `S` |
-| `WEEKLY_OUTPUT_LIMIT` | `700_000` | Tokens de salida para el cálculo local de uso semanal `W` |
-| `JSONL_ACTIVITY_SECONDS` | `10` | Ventana de JSONL reciente requerida para deteccion por CPU |
-| `STOP_SUPPRESS_SECONDS` | `12` | Segundos para ignorar cola de CPU/logs tras un hook `Stop` |
-| `OAUTH_USAGE_POLL_SECONDS` | `60` | Segundos entre consultas a la API oficial de uso |
-| `RATE_LIMITS_STALE_SECONDS` | `600` | Segundos antes de descartar el cache oficial usado como fallback |
-| `HOOK_STALE_SECONDS` | `30` | Se ignora el estado de hooks más antiguo que este valor |
-| `CPU_GENERATING_THRESHOLD` | `3.0` | Umbral de CPU candidato para la deteccion de generacion de respaldo |
+| Constante | Valor | Descripción |
+| --- | ---: | --- |
+| `SESSION_OUTPUT_LIMIT` | `100_000` | Límite local de tokens de salida para uso de sesión `S`. |
+| `WEEKLY_OUTPUT_LIMIT` | `700_000` | Límite local de tokens de salida para uso semanal `W`. |
+| `JSONL_ACTIVITY_SECONDS` | `10` | Ventana reciente de JSONL requerida para detección solo por CPU. |
+| `STOP_SUPPRESS_SECONDS` | `12` | Ignora cola de CPU/logs después de un hook `Stop`. |
+| `OAUTH_USAGE_POLL_SECONDS` | `60` | Segundos entre llamadas al endpoint oficial de uso. |
+| `RATE_LIMITS_STALE_SECONDS` | `600` | Edad máxima antes de considerar obsoleto el cache oficial. |
+| `HOOK_STALE_SECONDS` | `30` | Edad máxima antes de ignorar estado de hooks. |
+| `CPU_GENERATING_THRESHOLD` | `3.0` | Umbral candidato de CPU para detección de respaldo. |
 
 ## Artefactos de build
 
-Los archivos generados como `app.ico`, `installer_output/`, `dist/`, `build/`, logs, accesos directos, entornos virtuales y estado local de editores/asistentes se ignoran intencionalmente en Git. Para regenerar `app.ico` para PyInstaller, ejecuta:
+Estos archivos generados se ignoran intencionalmente en Git:
+
+- `app.ico`
+- `build/`
+- `dist/`
+- `installer_output/`
+- `*.log`
+- `*.lnk`
+- `widget_pos.json`
+- entornos virtuales y cachés de herramientas
+
+Regenerar el icono para PyInstaller/Inno:
 
 ```bash
 python make_ico.py
 ```
 
+Construir el instalador con Inno Setup:
+
+```bat
+build_installer.bat
+```
+
+## Privacidad
+
+Claude Usage Monitor **no** versiona credenciales, tokens, logs, accesos directos, entornos virtuales, instaladores generados ni estado local de editores/asistentes.
+
+Los datos de ejecución permanecen en el perfil del usuario, principalmente en:
+
+```text
+~/.claude/
+```
+
 ## Arquitectura
 
-```
-main.py                  - icono de bandeja, menú, ciclos de sondeo
-  ├── ciclo rápido (2s)  - revisión de CPU + estado de hooks -> color del icono
-  └── ciclo lento (30s)  - escaneo JSONL -> estadísticas de tokens + menú
+```text
+main.py
+  icono de bandeja, menú y ciclos de sondeo
+  ciclo rápido: hooks/proceso/CPU/JSONL reciente -> color del icono
+  ciclo lento: escaneo JSONL -> estadísticas de tokens + menú
 
 collectors/
-  claude_code.py         - Claude Code: tokens JSONL + proceso + CPU + estado de hooks
-  subprocess_utils.py    - run_hidden() para subprocesos sin consola
+  claude_code.py         uso JSONL, detección de proceso y uso OAuth de Claude
+  subprocess_utils.py    helper de subprocesos ocultos en Windows
 
 hooks/
-  claude_hook.py         - manejador de hooks de Claude Code, escribe ~/.claude/monitor_state.json
-  claude_statusline_bridge.py - wrapper experimental de statusLine, no requerido por defecto
+  claude_hook.py                 escritor de estado para hooks de Claude Code
+  claude_statusline_bridge.py    puente opcional de rate limits por statusLine
 
-icon_gen.py              - icono RGBA 64x64 con Pillow, animación GIF, indicador de estado
-widget.py                - widget flotante arrastrable con tkinter
+icon_gen.py              generación de icono de bandeja con Pillow
+widget.py                widget flotante arrastrable con tkinter
 ```
 
 ## Fuentes de datos
 
-| Señal | Fuente | Latencia |
-|-------|--------|----------|
-| Proceso en ejecución | `psutil` | 2s |
-| Generando (uso de herramientas) | Hooks de Claude Code | ~instantáneo |
-| Generando (texto) | Monitoreo de CPU + actividad JSONL reciente vía `psutil` | 2s |
-| Uso sesión/semana | `https://api.anthropic.com/api/oauth/usage` | 60s |
-| Conteo de tokens | `~/.claude/projects/**/*.jsonl` | 30s |
+| Señal | Fuente | Latencia típica |
+| --- | --- | ---: |
+| Proceso abierto | Escaneo de procesos con `psutil` | 2s |
+| Actividad de prompt/herramientas | Hooks de Claude Code | casi instantánea |
+| Respaldo de generación de texto | CPU + actividad JSONL reciente | 2s |
+| Uso de sesión/semana | Endpoint OAuth de Claude | 60s |
+| Totales de tokens | `~/.claude/projects/**/*.jsonl` | 30s |
